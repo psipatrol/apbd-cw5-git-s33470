@@ -43,17 +43,55 @@ namespace WebApplication1.Controllers
             },
         };
 
+        
         [HttpGet]
-        public IActionResult Get()
+        [Route("{id}")]
+        public IActionResult GetRoomById(int id)
         {
-            return Ok(_rooms);
+            var room = _rooms.FirstOrDefault(x => x.Id == id);
+            if (room == null)
+                return NotFound($"Room with id {id} not found");
+            return Ok(room);
         }
         
         [HttpGet]
-        [Route("api/[controller]/{id}")]
-        public IActionResult Get(int id)
+        [Route("building/{buildingCode}")]
+        public IActionResult GetRoomByBuilding(string buildingCode)
         {
-            return Ok(_rooms.FirstOrDefault(x => x.Id == id));
+            var rooms = _rooms.Where(x => x.BuildingCode == buildingCode).ToList();
+            return Ok(rooms);
+        }
+        
+        [HttpGet]
+        public IActionResult GetRooms(
+            [FromQuery] string? name,
+            [FromQuery] int? capacity,
+            [FromQuery] bool? hasProjector,
+            [FromQuery] bool? isActive
+        )
+        {
+            var query = _rooms.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(name))
+            {
+                query = query.Where(x => x.Name.ToLower().Contains(name.ToLower())).ToList();
+            }
+
+            if (capacity.HasValue)
+            {
+                query = query.Where(x => x.Capacity >= capacity).ToList();
+            }
+
+            if (hasProjector.HasValue)
+            {
+                query = query.Where(x => x.HasProjector == hasProjector.Value).ToList();
+            }
+
+            if (isActive.HasValue)
+            {
+                query = query.Where(x => x.IsActive == isActive.Value).ToList();
+            }
+            
+            return Ok(query.ToList());
         }
     }
 }
