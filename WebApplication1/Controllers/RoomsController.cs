@@ -63,35 +63,9 @@ namespace WebApplication1.Controllers
         }
         
         [HttpGet]
-        public IActionResult GetRooms(
-            [FromQuery] string? name,
-            [FromQuery] int? capacity,
-            [FromQuery] bool? hasProjector,
-            [FromQuery] bool? isActive
-        )
+        public IActionResult GetRooms()
         {
-            var query = _rooms.AsEnumerable();
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                query = query.Where(x => x.Name.ToLower().Contains(name.ToLower())).ToList();
-            }
-
-            if (capacity.HasValue)
-            {
-                query = query.Where(x => x.Capacity >= capacity).ToList();
-            }
-
-            if (hasProjector.HasValue)
-            {
-                query = query.Where(x => x.HasProjector == hasProjector.Value).ToList();
-            }
-
-            if (isActive.HasValue)
-            {
-                query = query.Where(x => x.IsActive == isActive.Value).ToList();
-            }
-            
-            return Ok(query.ToList());
+            return Ok(_rooms.ToList());
         }
     }
 }
