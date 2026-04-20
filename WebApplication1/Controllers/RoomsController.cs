@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using WebApplication1.Data;
 using WebApplication1.Models;
 
 namespace WebApplication1.Controllers
@@ -9,51 +10,29 @@ namespace WebApplication1.Controllers
     [ApiController]
     public class RoomsController : ControllerBase
     {
-        private static List<Room> _rooms = new List<Room>()
-        {
-            new Room
-            {
-                Id = 1,
-                Name = "Thomas",
-                BuildingCode = "THS",
-                Floor = 3,
-                Capacity = 8,
-                HasProjector = true,
-                IsActive = true
-            },
-            new Room
-            {
-                Id = 2,
-                Name = "Adam",
-                BuildingCode = "ADM",
-                Floor = 3,
-                Capacity = 6,
-                HasProjector = false,
-                IsActive = false
-            },
-            new Room
-            {
-                Id = 3,
-                Name = "Ja",
-                BuildingCode = "WTR",
-                Floor = 3,
-                Capacity = 7,
-                HasProjector = true,
-                IsActive = false
-            },
-        };
         
         [HttpGet]
-        public IActionResult GetRooms()
+        public IActionResult GetRooms([FromQuery] int? minCapacity, [FromQuery] bool? hasProjector, [FromQuery] bool? activeOnly)
         {
-            return Ok(_rooms.ToList());
+            var query = DataStorage.Rooms.AsEnumerable();
+            
+            if (minCapacity.HasValue) 
+                query = query.Where(r => r.Capacity >= minCapacity.Value);
+            
+            if (hasProjector.HasValue) 
+                query = query.Where(r => r.HasProjector == hasProjector.Value);
+            
+            if (activeOnly.HasValue && activeOnly.Value) 
+                query = query.Where(r => r.IsActive);
+
+            return Ok(query.ToList());
         }
         
         [HttpGet]
         [Route("{id:int}")]
-        public IActionResult GetRoomById(int id)
+        public IActionResult GetRoom(int id)
         {
-            var room = _rooms.FirstOrDefault(x => x.Id == id);
+            var room = DataStorage.Rooms.FirstOrDefault(x => x.Id == id);
             if (room == null)
                 return NotFound($"Room with id {id} not found");
             return Ok(room);
@@ -63,33 +42,55 @@ namespace WebApplication1.Controllers
         [Route("building/{buildingCode}")]
         public IActionResult GetRoomByBuilding(string buildingCode)
         {
-            var rooms = _rooms.Where(x => x.BuildingCode == buildingCode).ToList();
+            var rooms = DataStorage.Rooms
+                .Where(x => string.Equals(x.BuildingCode, buildingCode, StringComparison.OrdinalIgnoreCase))
+                .ToList();
             return Ok(rooms);
         }
 
         [HttpPost]
         public IActionResult CreateRoom([FromBody] Room room)
         {
-            _rooms.Add(room);
-            return CreatedAtRoute(
-                "GetRoomById", 
-                new { id = room.Id }, 
-                room);
+            room.Id = DataStorage.Rooms.Any() ? DataStorage.Rooms.Max(x => x.Id) + 1 : 1;
+            DataStorage.Rooms.Add(room);
+            return CreatedAtAction(
+                nameof(GetRoom),
+                new { id = room.Id },
+                room
+            );
         }
 
         [HttpPut]
         [Route("{id:int}")]
-        public IActionResult UpdateRoom([FromRoute] int id, [FromBody] Room room)
+        public IActionResult UpdateRoom([FromRoute] int id, [FromBody] Room updatedRoom)
         {
-            return Ok(_rooms.FirstOrDefault(x => x.Id == id));
+            var room = DataStorage.Rooms.FirstOrDefault(x => x.Id == id);
+            if (room == null)
+                return NotFound($"Room with id {id} not found");
+            
+            room.Name = updatedRoom.Name;
+            room.Capacity = updatedRoom.Capacity;
+            room.IsActive = updatedRoom.IsActive;
+            room.HasProjector = updatedRoom.HasProjector;
+            room.BuildingCode = updatedRoom.BuildingCode;
+            room.Floor =  updatedRoom.Floor;
+            
+            return Ok(room);
         }
 
         [HttpDelete("{id:int}")]
         public IActionResult DeleteRoom([FromRoute] int id)
         {
-            _rooms.Remove(
-                _rooms.FirstOrDefault(x => x.Id == id)
-            );
+            var room = DataStorage.Rooms.FirstOrDefault(x => x.Id == id);
+            if (room == null)
+                return NotFound($"Room with id {id} not found");
+            
+            bool cantDelete = DataStorage.Reservations.Any(r => r.RoomId == id && r.Date >= DateOnly.FromDateTime(DateTime.Now));
+
+            if (cantDelete)
+                return Conflict($"Room with id {id} cannot be deleted");
+            
+            DataStorage.Rooms.Remove(room);
             return NoContent();
         }
         

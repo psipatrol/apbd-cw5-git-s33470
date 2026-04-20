@@ -1,78 +1,107 @@
 using Microsoft.AspNetCore.Mvc;
-using WebApplication1.DTOs.Reservation;
-using WebApplication1.Services.Reservation;
+using WebApplication1.Data;
+using WebApplication1.Models;
 
 namespace WebApplication1.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class ReservationsController(IReservationService service) : ControllerBase
+    public class ReservationsController() : ControllerBase
     {
 
         [HttpGet]
         [Route("{id:int}")]
         public IActionResult GetReservationById(int id)
         {
-            try
-            {
-                return Ok(service.GetById(id));
-            }
-            catch (Exception e)
-            {
-                return NotFound(e.Message);
-            }
+            var reservation = DataStorage.Reservations.FirstOrDefault(r => r.Id == id);
+            if (reservation == null) return NotFound($"Nie znaleziono rezerwacji o id: {id}");
+        
+            return Ok(reservation);
         }
 
         [HttpGet]
-        public IActionResult GetReservation([FromQuery] string? date, [FromQuery] string? status, [FromQuery] int? roomId)
+        public IActionResult GetReservation([FromQuery] DateOnly? date, [FromQuery] string? status, [FromQuery] int? roomId)
         {
-            try
-            {
-                return Ok(service.GetAll(date, status, roomId));
-            }
-            catch (Exception e)
-            {
-                return NotFound(e.Message);
-            }
+            var query = DataStorage.Reservations.AsEnumerable();
+
+            if (date.HasValue) 
+                query = query.Where(r => r.Date == date.Value);
+            
+            if (!string.IsNullOrEmpty(status)) 
+                query = query.Where(r => r.Status.Equals(status, StringComparison.OrdinalIgnoreCase));
+            
+            if (roomId.HasValue) 
+                query = query.Where(r => r.RoomId == roomId.Value);
+
+            return Ok(query.ToList());
         }
 
         [HttpPost]
-        public IActionResult CreateReservation([FromBody] CreateReservationDto reservation)
+        public IActionResult CreateReservation([FromBody] Reservation reservation)
         {
-            var createdReservation = service.Add(reservation);
-       
-            return CreatedAtAction(
-                nameof(GetReservationById),
-                new { id = createdReservation.Id },
-                createdReservation
-            );
+            var room = DataStorage.Rooms.FirstOrDefault(r => r.Id == reservation.RoomId);
+        
+            if (room == null) 
+                return NotFound("Wskazany pokój nie istnieje");
+            
+            if (!room.IsActive) 
+                return Conflict("Nie można utworzyć rezerwacji");
+            
+            if (HasTimeConflict(reservation.RoomId, reservation.Date, reservation.StartTime, reservation.EndTime))
+                return Conflict("Pokój jest już zarezerwowany");
+
+            reservation.Id = DataStorage.Reservations.Any() ? DataStorage.Reservations.Max(r => r.Id) + 1 : 1;
+            DataStorage.Reservations.Add(reservation);
+        
+            return CreatedAtAction(nameof(GetReservation), new { id = reservation.Id }, reservation);
         }
 
         [HttpPut("{id:int}")]
-        public IActionResult UpdateReservation([FromRoute] int id, [FromBody] UpdateReservationDto reservation)
+        public IActionResult UpdateReservation([FromRoute] int id, [FromBody] Reservation updatedReservation)
         {
-            try
-            {
-                return Ok(service.Update(id, reservation));
-            }
-            catch (Exception e)
-            {
-                return NotFound(e.Message);
-            }
+            var reservation = DataStorage.Reservations.FirstOrDefault(r => r.Id == id);
+            if (reservation == null) return NotFound($"Nie znaleziono rezerwacji o id: {id}");
+
+            var room = DataStorage.Rooms.FirstOrDefault(r => r.Id == updatedReservation.RoomId);
+            if (room == null) 
+                return NotFound("Wskazany pokój nie istnieje");
+            
+            if (!room.IsActive) 
+                return Conflict("Nie można przypisać rezerwacji");
+         
+            if (HasTimeConflict(updatedReservation.RoomId, updatedReservation.Date, updatedReservation.StartTime, updatedReservation.EndTime, id))
+                return Conflict("Pokój jest już zarezerwowany");
+            
+            reservation.RoomId = updatedReservation.RoomId;
+            reservation.OrganizerName = updatedReservation.OrganizerName;
+            reservation.Topic = updatedReservation.Topic;
+            reservation.Date = updatedReservation.Date;
+            reservation.StartTime = updatedReservation.StartTime;
+            reservation.EndTime = updatedReservation.EndTime;
+            reservation.Status = updatedReservation.Status;
+
+            return Ok(reservation);
         }
         
         [HttpDelete("{id:int}")]
         public IActionResult DeleteReservation([FromRoute] int id)
         {
-            try
-            {
-                service.Delete(id);
-                return NoContent();
-            }
-            catch (Exception e)
-            {
-                return NotFound(e.Message);
-            }
+            var reservation = DataStorage.Reservations.FirstOrDefault(r => r.Id == id);
+            if (reservation == null) return NotFound($"Nie znaleziono rezerwacji o id: {id}");
+
+            DataStorage.Reservations.Remove(reservation);
+            return NoContent();
+        }
+        
+        private bool HasTimeConflict(int roomId, DateOnly date, TimeOnly start, TimeOnly end, int? excludeReservationId = null)
+        {
+            return DataStorage.Reservations.Any(r => 
+                    r.RoomId == roomId && 
+                    r.Date == date && 
+                    r.Id != excludeReservationId && 
+                    r.StartTime < end &&
+                    r.EndTime > start
+            );
         }
     }
 }
