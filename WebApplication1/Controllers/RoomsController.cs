@@ -42,10 +42,15 @@ namespace WebApplication1.Controllers
                 IsActive = false
             },
         };
-
         
         [HttpGet]
-        [Route("{id}")]
+        public IActionResult GetRooms()
+        {
+            return Ok(_rooms.ToList());
+        }
+        
+        [HttpGet]
+        [Route("{id:int}")]
         public IActionResult GetRoomById(int id)
         {
             var room = _rooms.FirstOrDefault(x => x.Id == id);
@@ -61,11 +66,32 @@ namespace WebApplication1.Controllers
             var rooms = _rooms.Where(x => x.BuildingCode == buildingCode).ToList();
             return Ok(rooms);
         }
-        
-        [HttpGet]
-        public IActionResult GetRooms()
+
+        [HttpPost]
+        public IActionResult CreateRoom([FromBody] Room room)
         {
-            return Ok(_rooms.ToList());
+            _rooms.Add(room);
+            return CreatedAtRoute(
+                "GetRoomById", 
+                new { id = room.Id }, 
+                room);
         }
+
+        [HttpPut]
+        [Route("{id:int}")]
+        public IActionResult UpdateRoom([FromRoute] int id, [FromBody] Room room)
+        {
+            return Ok(_rooms.FirstOrDefault(x => x.Id == id));
+        }
+
+        [HttpDelete("{id:int}")]
+        public IActionResult DeleteRoom([FromRoute] int id)
+        {
+            _rooms.Remove(
+                _rooms.FirstOrDefault(x => x.Id == id)
+            );
+            return NoContent();
+        }
+        
     }
 }
