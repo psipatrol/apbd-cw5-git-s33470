@@ -51,7 +51,7 @@ namespace WebApplication1.Controllers
         [HttpPost]
         public IActionResult CreateRoom([FromBody] Room room)
         {
-            room.Id = DataStorage.Rooms.Any() ? DataStorage.Rooms.Max(x => x.Id) + 1 : 1;
+            room.Id = DataStorage.GetNextRoomId();
             DataStorage.Rooms.Add(room);
             return CreatedAtAction(
                 nameof(GetRoom),
@@ -66,7 +66,7 @@ namespace WebApplication1.Controllers
         {
             var room = DataStorage.Rooms.FirstOrDefault(x => x.Id == id);
             if (room == null)
-                return NotFound($"Room with id {id} not found");
+                return NotFound($"Pokój id:{id} nie znaleziony");
             
             room.Name = updatedRoom.Name;
             room.Capacity = updatedRoom.Capacity;
@@ -83,12 +83,12 @@ namespace WebApplication1.Controllers
         {
             var room = DataStorage.Rooms.FirstOrDefault(x => x.Id == id);
             if (room == null)
-                return NotFound($"Room with id {id} not found");
+                return NotFound($"Pokój id:{id} nie znaleziony");
             
             bool cantDelete = DataStorage.Reservations.Any(r => r.RoomId == id && r.Date >= DateOnly.FromDateTime(DateTime.Now));
 
             if (cantDelete)
-                return Conflict($"Room with id {id} cannot be deleted");
+                return Conflict($"Pokój id:{id} nie może zostać znaleziony");
             
             DataStorage.Rooms.Remove(room);
             return NoContent();
