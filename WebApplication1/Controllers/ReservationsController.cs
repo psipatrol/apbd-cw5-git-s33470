@@ -67,7 +67,14 @@ namespace WebApplication1.Controllers
             var reservation = DataStorage.Reservations.FirstOrDefault(r => r.Id == id);
             if (reservation == null) return NotFound($"Nie znaleziono rezerwacji o id: {id}");
 
-            var room = DataStorage.Rooms.FirstOrDefault(r => r.Id == updatedReservation.RoomId);
+            var room = DataStorage.Reservations.AsEnumerable()
+                .Where(res => res.Id == id)
+                .Join(DataStorage.Rooms,
+                    res => res.Id,
+                    rm => rm.Id = id,
+                    (res, rm) => rm
+                )
+                .ToList().First();
             if (room == null) 
                 return NotFound("Wskazany pokój nie istnieje");
             
