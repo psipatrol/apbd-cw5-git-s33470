@@ -34,7 +34,7 @@ namespace WebApplication1.Controllers
         {
             var room = DataStorage.Rooms.FirstOrDefault(x => x.Id == id);
             if (room == null)
-                return NotFound($"Room with id {id} not found");
+                return NotFound($"Pokoju id:{id} nie znaleziono");
             return Ok(room);
         }
         

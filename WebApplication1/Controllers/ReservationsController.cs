@@ -39,6 +39,8 @@ namespace WebApplication1.Controllers
         [HttpPost]
         public IActionResult CreateReservation([FromBody] Reservation reservation)
         {
+            if (reservation.EndTime <= reservation.StartTime)
+                return BadRequest("Rezerwacja kończy się zbyt wcześnie");
             var room = DataStorage.Rooms.FirstOrDefault(r => r.Id == reservation.RoomId);
         
             if (room == null) 
@@ -59,6 +61,9 @@ namespace WebApplication1.Controllers
         [HttpPut("{id:int}")]
         public IActionResult UpdateReservation([FromRoute] int id, [FromBody] Reservation updatedReservation)
         {
+            if (updatedReservation.EndTime <= updatedReservation.StartTime)
+                return BadRequest("Rezerwacja kończy się zbyt wcześnie");
+                
             var reservation = DataStorage.Reservations.FirstOrDefault(r => r.Id == id);
             if (reservation == null) return NotFound($"Nie znaleziono rezerwacji o id: {id}");
 
